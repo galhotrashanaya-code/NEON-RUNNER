@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Runner</title>
+    <style>
+        :root {
+            --bg-color: #0f0f16;
+            --container-bg: #1a1a2e;
+            --accent-primary: #00f2fe;
+            --accent-danger: #ff0844;
+            --text-color: #e0e0e0;
+            --game-border: rgba(0, 242, 254, 0.3);
+            --grid-color: rgba(255, 255, 255, 0.05);
+            --player-color: #00f2fe;
+        }
+        body.light-theme {
+            --bg-color: #f0f2f5;
+            --container-bg: #ffffff;
+            --accent-primary: #0078d7;
+            --accent-danger: #d13438;
+            --text-color: #333333;
+            --game-border: #cccccc;
+            --grid-color: rgba(0, 0, 0, 0.05);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 2vh 0;
+            overflow-x: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .layout-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2vh;
+            width: 100%;
+            max-width: 1200px;
+        }
+        .header h1 {
+            color: var(--accent-primary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            text-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+            text-align: center;
+        }
+        body.light-theme .header h1 { text-shadow: 0 0 10px rgba(0, 120, 215, 0.3); }
+
+        .top-controls {
+            display: flex;
+            gap: 2vw;
+            margin-bottom: 1vh;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 90vw;
+            max-width: 800px;
+        }
+        .ctrl-btn {
+            background: transparent;
+            border: 2px solid var(--accent-primary);
+            color: var(--text-color);
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s ease;
+            font-size: 1rem;
+            flex: 1 1 auto;
+            text-align: center;
+        }
+        .ctrl-btn:hover {
+            background: var(--accent-primary);
+            color: var(--bg-color);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .stats-container {
+            display: flex;
+            justify-content: space-between;
+            width: 90vw;
+            max-width: 1000px;
+            padding: 0 2vw;
+            font-size: clamp(1rem, 3vw, 1.2rem);
+            font-weight: 600;
+        }
+        .score-box {
+            background: rgba(128, 128, 128, 0.1);
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 1px solid var(--game-border);
+        }
+        .score-val { color: var(--accent-primary); }
+        .hi-score-val { color: #ffd700; }
+        body.light-theme .hi-score-val { color: #cc9900; }
+
+        #game-container {
+            width: 90vw;
+            max-width: 1000px;
+            height: clamp(250px, 40vh, 400px);
+            background-color: var(--container-bg);
+            border: 2px solid var(--game-border);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            user-select: none;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        #scrolling-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200%;
+            height: 100%;
+            background-image: 
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px),
+                linear-gradient(0deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 50px 50px;
+            will-change: transform;
+        }
+        #ground {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background-color: var(--accent-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+            z-index: 2;
+        }
+        #player {
+            width: clamp(28px, 6vw, 44px);
+            height: clamp(28px, 6vw, 44px);
+            background-color: var(--player-color);
+            position: absolute;
+            bottom: 0px;
+            left: 10%;
+            border-radius: 8px;
+            box-shadow: 0 0 15px var(--player-color);
+            z-index: 10;
+        }
+        .obstacle {
+            width: clamp(20px, 4vw, 30px);
+            background-color: var(--accent-danger);
+            position: absolute;
+            bottom: 0px;
+            border-radius: 4px;
+            box-shadow: 0 0 15px var(--accent-danger);
+            z-index: 8;
+            will-change: left;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 15, 22, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            backdrop-filter: blur(4px);
+            padding: 10px;
+            text-align: center;
+        }
+        body.light-theme .overlay { background: rgba(255, 255, 255, 0.85); }
+        .overlay h2 {
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            margin-bottom: 2vh;
+            color: var(--text-color);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        body.light-theme .overlay h2 { color: var(--accent-primary); }
+        .overlay p {
+            font-size: clamp(1rem, 3vw, 1.1rem);
+            margin-bottom: 3vh;
+            color: #888;
+        }
+        .btn {
+            background-color: transparent;
+            color: var(--accent-primary);
+            border: 2px solid var(--accent-primary);
+            padding: 12px 30px;
+            font-size: clamp(1rem, 3vw, 1.2rem);
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .btn:hover {
+            background-color: var(--accent-primary);
+            color: #fff;
+            box-shadow: 0 0 20px var(--accent-primary);
+            transform: translateY(-2px);
+        }
+        #game-over-screen h2 { color: var(--accent-danger); }
+        #game-over-btn { border-color: var(--accent-danger); color: var(--accent-danger); }
+        #game-over-btn:hover { background-color: var(--accent-danger); color: #fff; box-shadow: 0 0 20px var(--accent-danger); }
+
+        .controls-info {
+            margin-top: 1vh;
+            color: #777;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 90vw;
+            text-align: center;
+        }
+        .key {
+            background: #333;
+            padding: 4px 10px;
+            border-radius: 4px;
+            border-bottom: 2px solid #111;
+            color: #fff;
+            font-family: monospace;
+            font-weight: bold;
+        }
+        body.light-theme .key { background: #ccc; border-bottom: 2px solid #aaa; color: #333; }
+
+        .feedback-form-overlay {
+            display: flex;
+            flex-direction: column;
+            width: 90%;
+            max-width: 400px;
+            gap: 2vh;
+        }
+        .feedback-form-overlay input, .feedback-form-overlay textarea {
+            width: 100%;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid var(--game-border);
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-family: inherit;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .feedback-form-overlay input:focus, .feedback-form-overlay textarea:focus { border-color: var(--accent-primary); }
+        .cancel-btn { border-color: #888; color: #888; }
+        .cancel-btn:hover { background-color: #888; color: var(--bg-color); box-shadow: 0 0 20px rgba(136, 136, 136, 0.5); }
+
+        #mobile-jump-btn {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 65px;
+            height: 65px;
+            background: rgba(0, 242, 254, 0.2);
+            border: 2px solid var(--accent-primary);
+            border-radius: 50%;
+            color: var(--text-color);
+            font-weight: bold;
+            z-index: 50;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 15px var(--accent-primary);
+            user-select: none;
+            font-size: 1.2rem;
+            backdrop-filter: blur(5px);
+        }
+        body.light-theme #mobile-jump-btn { background: rgba(0, 120, 215, 0.3); }
+
+        .footer {
+            margin-top: 2vh;
+            margin-bottom: 2vh;
+            text-align: center;
+            font-size: 1.1rem;
+            color: var(--text-color);
+        }
+
+        /* Responsive Media Queries */
+        @media (max-width: 768px) {
+            .ctrl-btn { padding: 12px 18px; }
+            .top-controls { gap: 10px; }
+        }
+        @media (max-width: 480px) {
+            .stats-container { flex-direction: row; gap: 5px; font-size: 0.9rem; }
+            .top-controls { gap: 5px; }
+            .ctrl-btn { padding: 14px 10px; font-size: 0.9rem; flex: 1 1 40%; }
+            .controls-info { display: none; }
+            #mobile-jump-btn { display: flex; }
+        }
+    </style>
+</head>
+<body>
+    <div class="layout-wrapper">
+        <div class="header">
+            <h1>Neon Runner</h1>
+        </div>
+
+        <div class="top-controls">
+            <button id="home-btn" class="ctrl-btn">Home</button>
+            <button id="theme-btn" class="ctrl-btn">Toggle Theme</button>
+            <button id="color-btn" class="ctrl-btn">Color</button>
+            <button id="pause-btn" class="ctrl-btn">Pause</button>
+        </div>
+
+        <div class="stats-container">
+            <div class="score-box">Score: <span id="score" class="score-val">0</span></div>
+            <div class="score-box">High Score: <span id="high-score" class="hi-score-val">0</span></div>
+        </div>
+
+        <div id="game-container">
+            <div id="scrolling-bg"></div>
+            <div id="ground"></div>
+            <div id="player"></div>
+
+            <div id="start-screen" class="overlay">
+                <h2>Ready to Run?</h2>
+                <p>Tap, Click, or press Space to jump!</p>
+                <button id="start-btn" class="btn">Play Game</button>
+            </div>
+
+            <div id="game-over-screen" class="overlay" style="display: none;">
+                <h2>Game Over!</h2>
+                <p>You scored <span id="final-score">0</span> points.</p>
+                <button id="game-over-btn" class="btn">Play Again</button>
+            </div>
+
+            <div id="pause-screen" class="overlay" style="display: none;">
+                <h2>Paused</h2>
+                <div style="display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;">
+                    <button id="resume-btn-overlay" class="btn">Resume</button>
+                    <button id="feedback-btn-overlay" class="btn">Feedback</button>
+                </div>
+            </div>
+
+            <div id="feedback-screen" class="overlay" style="display: none;">
+                <h2>Feedback</h2>
+                <form id="feedback-form" class="feedback-form-overlay">
+                    <input type="text" id="fb-name" placeholder="Your Name" required>
+                    <textarea id="fb-message" placeholder="What did you think?" rows="3" required></textarea>
+                    <div style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
+                        <button type="submit" class="btn">Submit</button>
+                        <button type="button" id="close-feedback-btn" class="btn cancel-btn">Cancel</button>
+                    </div>
+                </form>
+                <div id="fb-success" style="display: none; color: limegreen; margin-top: 15px; font-weight: bold; font-size: 1.2rem;">
+                    Thank you! Recorded.
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-info">
+            Press <span class="key">SPACEBAR</span> or <span class="key">UP ARROW</span> to jump | Press <span class="key">ESC</span> to pause
+        </div>
+
+        <!-- Bonus Mobile Jump Button -->
+        <div id="mobile-jump-btn">JUMP</div>
+
+        <div class="footer">
+            <strong>Designed and developed by Shanaya Galhotra</strong>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const gameContainer = document.getElementById('game-container');
+        const player = document.getElementById('player');
+        const scrollingBg = document.getElementById('scrolling-bg');
+        const scoreDisplay = document.getElementById('score');
+        const highScoreDisplay = document.getElementById('high-score');
+        const finalScoreDisplay = document.getElementById('final-score');
+        
+        // Screens
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const feedbackScreen = document.getElementById('feedback-screen');
+        
+        // UI Buttons
+        const startBtn = document.getElementById('start-btn');
+        const gameOverBtn = document.getElementById('game-over-btn');
+        const themeBtn = document.getElementById('theme-btn');
+        const colorBtn = document.getElementById('color-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const homeBtn = document.getElementById('home-btn');
+        const resumeBtnOverlay = document.getElementById('resume-btn-overlay');
+        const feedbackBtnOverlay = document.getElementById('feedback-btn-overlay');
+        const closeFeedbackBtn = document.getElementById('close-feedback-btn');
+        const feedbackForm = document.getElementById('feedback-form');
+        const fbSuccess = document.getElementById('fb-success');
+        const mobileJumpBtn = document.getElementById('mobile-jump-btn');
+
+        // State
+        let isGameRunning = false;
+        let isPaused = false;
+        let animationId;
+        let lastTime = 0;
+        let score = 0;
+        let highScore = localStorage.getItem('neonRunnerHighScore') || 0;
+        
+        // Physics logic mapping keeping core dynamics intact
+        let playerBottom = 0;
+        let playerVelocityY = 0;
+        let isJumping = false;
+        const GRAVITY = -0.7; // Core game logic unchanged
+        const JUMP_STRENGTH = 16;
+        
+        let obstacles = [];
+        let obstacleTimer = 0;
+        let nextObstacleInterval = 1000;
+        
+        // Use container width ratio to scale speed gracefully on all screens 
+        let speedMultiplier = 1; 
+        let bgPos = 0;
+
+        highScoreDisplay.innerText = Math.floor(highScore);
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playSound(type) {
+            if (!audioCtx || isPaused) return; 
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            if (type === 'jump') {
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(300, audioCtx.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+                oscillator.start(audioCtx.currentTime);
+                oscillator.stop(audioCtx.currentTime + 0.15);
+            } else if (type === 'crash') {
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(150, audioCtx.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                oscillator.start(audioCtx.currentTime);
+                oscillator.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        function jump() {
+            if (!isGameRunning || isPaused) return;
+            if (!isJumping) {
+                isJumping = true;
+                playerVelocityY = JUMP_STRENGTH;
+                playSound('jump');
+            }
+        }
+
+        function spawnObstacle() {
+            const obsElem = document.createElement('div');
+            obsElem.classList.add('obstacle');
+            
+            const isTall = Math.random() > 0.7; 
+            const heightPercent = isTall ? 25 : 15; // flexible
+            
+            obsElem.style.height = heightPercent + '%'; 
+            const containerWidth = gameContainer.clientWidth;
+            obsElem.style.left = containerWidth + 'px';
+            
+            gameContainer.appendChild(obsElem);
+            obstacles.push({ elem: obsElem, x: containerWidth });
+        }
+
+        function resetGame() {
+            initAudio(); 
+            obstacles.forEach(obs => obs.elem.remove());
+            obstacles = [];
+            score = 0;
+            scoreDisplay.innerText = '0';
+            speedMultiplier = 1;
+            playerBottom = 0;
+            playerVelocityY = 0;
+            isJumping = false;
+            obstacleTimer = 0;
+            nextObstacleInterval = 1200;
+            bgPos = 0;
+            isPaused = false;
+            
+            player.style.bottom = '0px';
+            scrollingBg.style.transform = `translateX(0px)`;
+            
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            pauseScreen.style.display = 'none';
+            feedbackScreen.style.display = 'none';
+            pauseBtn.innerText = 'Pause';
+            
+            lastTime = performance.now();
+            isGameRunning = true;
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            isGameRunning = false;
+            cancelAnimationFrame(animationId);
+            playSound('crash');
+            
+            const finalScore = Math.floor(score);
+            finalScoreDisplay.innerText = finalScore;
+            
+            if (finalScore > highScore) {
+                highScore = finalScore;
+                localStorage.setItem('neonRunnerHighScore', highScore);
+                highScoreDisplay.innerText = highScore;
+            }
+            gameOverScreen.style.display = 'flex';
+        }
+
+        function goHome() {
+            isGameRunning = false;
+            isPaused = false;
+            cancelAnimationFrame(animationId);
+            obstacles.forEach(obs => obs.elem.remove());
+            obstacles = [];
+            score = 0;
+            scoreDisplay.innerText = '0';
+            playerBottom = 0;
+            player.style.bottom = '0px';
+            scrollingBg.style.transform = `translateX(0px)`;
+            
+            gameOverScreen.style.display = 'none';
+            pauseScreen.style.display = 'none';
+            feedbackScreen.style.display = 'none';
+            startScreen.style.display = 'flex';
+            pauseBtn.innerText = 'Pause';
+        }
+
+        function togglePause() {
+            if (!isGameRunning) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                pauseBtn.innerText = 'Resume';
+                pauseScreen.style.display = 'flex';
+                feedbackScreen.style.display = 'none';
+            } else {
+                pauseBtn.innerText = 'Pause';
+                pauseScreen.style.display = 'none';
+                feedbackScreen.style.display = 'none';
+            }
+        }
+
+        function gameLoop(currentTime) {
+            if (!isGameRunning) return;
+            
+            if (isPaused) {
+                lastTime = currentTime;
+                animationId = requestAnimationFrame(gameLoop);
+                return; 
+            }
+            
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            const dtCapped = Math.min(deltaTime, 32); 
+            const timeScale = dtCapped / 16.66;
+            
+            // Player Y physics controlled identically
+            playerVelocityY += GRAVITY * timeScale;
+            playerBottom += playerVelocityY * timeScale;
+            
+            if (playerBottom <= 0) {
+                playerBottom = 0;
+                playerVelocityY = 0;
+                isJumping = false; 
+            }
+            player.style.bottom = playerBottom + 'px';
+            
+            speedMultiplier += dtCapped * 0.00003; 
+            score += dtCapped * 0.012;
+            scoreDisplay.innerText = Math.floor(score);
+            
+            // Adjust speed proportionally to container width on all devices gracefully
+            const containerWidth = gameContainer.clientWidth;
+            const baseObjSpeed = containerWidth * 0.007; // equivalent to original desktop speed mapping
+            const currentObjSpeed = baseObjSpeed * speedMultiplier * timeScale;
+            
+            bgPos -= currentObjSpeed * 0.3; 
+            if (bgPos <= -50) bgPos += 50; 
+            scrollingBg.style.transform = `translateX(${bgPos}px)`;
+            
+            obstacleTimer += dtCapped;
+            if (obstacleTimer >= nextObstacleInterval) {
+                spawnObstacle();
+                obstacleTimer = 0;
+                nextObstacleInterval = Math.random() * 950 + 850;
+            }
+            
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                obs.x -= currentObjSpeed; 
+                obs.elem.style.left = obs.x + 'px'; 
+                
+                // Using .getBoundingClientRect() to get real-time bounds independent of flexible CSS scaling
+                const pRect = player.getBoundingClientRect();
+                const oRect = obs.elem.getBoundingClientRect();
+                
+                // Strict visual overlapping detection with gentle tolerance (padding)
+                const padding = pRect.width * 0.15; // 15% padding gives natural feel regardless of responsiveness
+                
+                if (
+                    pRect.right - padding > oRect.left && 
+                    pRect.left + padding < oRect.right && 
+                    pRect.bottom - padding > oRect.top && 
+                    pRect.top + padding < oRect.bottom
+                ) {
+                    gameOver();
+                    return;
+                }
+                
+                if (obs.x + oRect.width < -30) {
+                    obs.elem.remove();
+                    obstacles.splice(i, 1);
+                    i--; 
+                }
+            }
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- Event Listeners Mapping ---
+        window.addEventListener('keydown', (e) => {
+            const isTyping = document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA';
+            if (isTyping) return;
+
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault(); 
+                jump();
+            }
+            if (e.code === 'Escape') togglePause();
+        });
+
+        // Universal Interaction (Mouse Click or Touch) inside game
+        gameContainer.addEventListener('mousedown', (e) => {
+            if (e.target.tagName !== 'BUTTON' && !e.target.closest('form')) jump();
+        });
+        
+        gameContainer.addEventListener('touchstart', (e) => {
+            if (e.target.tagName !== 'BUTTON' && !e.target.closest('form') && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                jump();
+            }
+        }, { passive: false });
+
+        // Bonus JUMP button for touch specifically
+        mobileJumpBtn.addEventListener('mousedown', jump);
+        mobileJumpBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jump();
+        }, { passive: false });
+
+        startBtn.addEventListener('click', resetGame);
+        gameOverBtn.addEventListener('click', resetGame);
+        pauseBtn.addEventListener('click', togglePause);
+        resumeBtnOverlay.addEventListener('click', togglePause);
+        homeBtn.addEventListener('click', goHome);
+
+        // Feedback
+        feedbackBtnOverlay.addEventListener('click', () => { pauseScreen.style.display = 'none'; feedbackScreen.style.display = 'flex'; });
+        closeFeedbackBtn.addEventListener('click', () => { feedbackScreen.style.display = 'none'; pauseScreen.style.display = 'flex'; });
+        feedbackForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            feedbackForm.reset();
+            fbSuccess.style.display = 'block';
+            feedbackForm.style.display = 'none';
+            setTimeout(() => {
+                fbSuccess.style.display = 'none';
+                feedbackForm.style.display = 'flex';
+                feedbackScreen.style.display = 'none';
+                pauseScreen.style.display = 'flex';
+            }, 2000);
+        });
+
+        // Theme and Color Configs
+        let isLightMode = false;
+        themeBtn.addEventListener('click', () => {
+            isLightMode = !isLightMode;
+            if (isLightMode) document.body.classList.add('light-theme');
+            else document.body.classList.remove('light-theme');
+        });
+
+        const rootConfig = document.documentElement;
+        const playerColors = ['#00f2fe', '#ff0844', '#00ff87', '#ffd700', '#b829ea', '#ff7518'];
+        let currentColorIdx = 0;
+        colorBtn.addEventListener('click', () => {
+            currentColorIdx = (currentColorIdx + 1) % playerColors.length;
+            rootConfig.style.setProperty('--player-color', playerColors[currentColorIdx]);
+        });
+    </script>
+</body>
+</html>
